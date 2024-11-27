@@ -46,7 +46,6 @@
 - Dostęp do harmonogramu
 - Odrabianie zajęć
 - Rezygnacja z uczestnictwa
-- Usunięcie konta
 - Dodawanie wybranych produktów do koszyka
 - Wysyłanie/odbieranie wiadomości od innych użytkowników
 
@@ -58,8 +57,6 @@
 - Zalogowanie się
 - Dostęp do harmonogramu
 - Otrzymanie przydziału na konkretne zajęcia/webinar
-- Otrzymywanie wynagrodzenia
-- Usunięcie konta
 - Generowanie listy obecności
 - Możliwość zaznaczenia swojej nieobecności
 - Wystawianie ocen/zaliczenia modułu
@@ -73,7 +70,6 @@
 - Zalogowanie się
 - Obsługa płatności
 - Generowanie raportów finansowych
-- Otrzymywanie wynagrodzenia
 - Obsługa dłużników
 - Obsługa wyjątkowych sytuacji związanych z płatnościami
 
@@ -100,7 +96,6 @@
 - Stworzenie konta
 - Zalogowanie się
 - Dostęp do harmonogramu
-- Otrzymywanie wynagrodzenia
 
 ---
 
