@@ -1,4 +1,4 @@
-# Raport #1
+# Podstawy Baz Danych Projekt
 
 **Imiona i nazwiska osób:**
 
@@ -8,7 +8,9 @@
 
 ---
 
-## Aktorzy:
+## 1. Wymagania i funkcje systemu
+
+### Aktorzy:
 
 - Uczestnicy
 - Dydaktycy
@@ -19,7 +21,7 @@
 
 ---
 
-## Wymagania funkcjonalne systemu:
+### Wymagania funkcjonalne systemu:
 
 - Tworzenie konta na platformie z odpowiednimi uprawnieniami + wszystko z tym związane (zapomnienie hasła, przypomnienie loginu)
 - Logowanie się na platformę
@@ -35,9 +37,9 @@
 
 ---
 
-## Uprawnienia użytkowników:
+### Uprawnienia użytkowników:
 
-### Uczestnik:
+#### Uczestnik:
 
 - Stworzenie konta
 - Zalogowanie się
@@ -51,7 +53,7 @@
 
 ---
 
-### Dydaktyk:
+#### Dydaktyk:
 
 - Stworzenie konta
 - Zalogowanie się
@@ -64,7 +66,7 @@
 
 ---
 
-### Księgowy:
+#### Księgowy:
 
 - Stworzenie konta
 - Zalogowanie się
@@ -75,7 +77,7 @@
 
 ---
 
-### Administrator:
+#### Administrator:
 
 - Tworzenie/usuwanie kursów/webinarów/studiów
 - Stworzenie konta
@@ -90,7 +92,7 @@
 
 ---
 
-### Tłumacz:
+#### Tłumacz:
 
 - Może to być system tłumaczenia, albo osoba
 - Stworzenie konta
@@ -99,8 +101,16 @@
 
 ---
 
-### System płatności:
+#### System płatności:
 
 - Obsługa płatności za usługi
 
 ---
+
+## 2. Baza danych
+
+### 1. Schemat bazy danych
+
+Poniżej znajduje się schemat bazy danych:
+
+![Schemat bazy danych](./Zrzut%20ekranu%202024-12-1%20o%2019.00.39.png)
