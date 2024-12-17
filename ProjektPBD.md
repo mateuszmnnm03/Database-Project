@@ -113,4 +113,4 @@
 
 Poniżej znajduje się schemat bazy danych:
 
-![Schemat bazy danych](Projekt_PBD_gr_3-2024-12-13_17-35.png)
+![Schemat bazy danych](Projekt_PBD_gr_3-2024-12-17_19-23.png)
