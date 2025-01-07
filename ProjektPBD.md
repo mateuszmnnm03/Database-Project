@@ -589,3 +589,199 @@ CREATE TABLE StudiesOrderDetails (
 
 - **Opis**
   Tabela przechowuje informacje o zamówieniach związanych z programami studiów.
+
+  ## 3. Widoki, procedury/funkcje, triggery
+
+  ### 1. Widoki
+
+  #### Widok: FinancialReport
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW FinancialReport AS
+SELECT
+    'Webinar' AS Type,
+    W.WebinarName AS Name,
+    SUM(WOD.Price) AS Revenue
+FROM
+    Webinars W
+    INNER JOIN WebinarsOrderDetails WOD ON W.WebinarID = WOD.WebinarID
+GROUP BY
+    W.WebinarName
+
+UNION ALL
+
+SELECT
+    'Course' AS Type,
+    C.CourseName AS Name,
+    SUM(COD.Price) AS Revenue
+FROM
+    Courses C
+    INNER JOIN CoursesOrderDetails COD ON C.CourseID = COD.CourseID
+GROUP BY
+    C.CourseName
+
+UNION ALL
+
+SELECT
+    'Studies' AS Type,
+    S.ProductName AS Name,
+    SUM(SOD.Price) AS Revenue
+FROM
+    Studies S
+    INNER JOIN StudiesOrderDetails SOD ON S.StudiesID = SOD.StudiesID
+GROUP BY
+    S.ProductName;
+```
+
+- **Opis**
+  Widok pozwala generować raport finansowy, pokazując przychody z webinarów, kursów i studiów.
+
+#### Widok: Debtors
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW Debtors AS
+SELECT
+    O.OrderID,
+    S.StudentID,
+    S.Name AS StudentName,
+    S.Surname AS StudentSurname,
+    O.PaymentStatus
+FROM
+    Orders O
+    INNER JOIN Students S ON O.StudentID = S.StudentID
+WHERE
+    O.PaymentStatus <> 'Not Completed';
+```
+
+- **Opis**
+  Widok generuje listę osób, które nie uiściły pełnej opłaty za zamówione usługi.
+
+#### Widok: AttendanceReport
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW AttendanceReport AS
+SELECT
+    M.MeetingID,
+    SM.SubjectID,
+    SM.Room,
+    COUNT(MA.StudentID) AS PresentStudents,
+    (CAST(COUNT(MA.StudentID) AS FLOAT) / (SM.Limit * 1.0)) * 100 AS AttendancePercentage
+FROM
+    StudyMeeting SM
+    LEFT JOIN MeetingAttendance MA ON SM.MeetingID = MA.MeetingID
+GROUP BY
+    M.MeetingID, SM.SubjectID, SM.Room, SM.Limit;
+```
+
+- **Opis**
+  Widok generuje raport frekwencji na zakończonych spotkaniach, pokazując procentową obecność studentów.
+
+#### Widok: FutureEvents
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW FutureEvents AS
+SELECT
+    'Webinar' AS EventType,
+    W.WebinarName AS EventName,
+    W.WebinarDate AS EventDate,
+    'Online' AS Mode
+FROM
+    Webinars W
+WHERE
+    W.WebinarDate > GETDATE()
+
+UNION ALL
+
+SELECT
+    'Course' AS EventType,
+    C.CourseName AS EventName,
+    CM.Date AS EventDate,
+    CASE
+        WHEN SM.Room IS NOT NULL THEN 'Stacjonarne'
+        ELSE 'Online'
+    END AS Mode
+FROM
+    CoursesModules CM
+    INNER JOIN Courses C ON CM.CourseID = C.CourseID
+    LEFT JOIN StationaryModule SM ON CM.ModuleID = SM.ModuleID
+WHERE
+    CM.Date > GETDATE();
+```
+
+- **Opis**
+  Widok generuje listę przyszłych wydarzeń (webinary, kursy), wraz z datą i trybem realizacji (online/stacjonarnie).
+
+#### Widok: DoubleBooking
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW DoubleBooking AS
+SELECT
+    S.StudentID,
+    S.Name,
+    S.Surname,
+    E1.EventName AS Event1,
+    E1.EventDate AS Event1Date,
+    E2.EventName AS Event2,
+    E2.EventDate AS Event2Date
+FROM
+    (
+        SELECT
+            'Webinar' AS EventType,
+            WD.StudentID,
+            W.WebinarName AS EventName,
+            W.WebinarDate AS EventDate
+        FROM
+            WebinarsDetails WD
+            INNER JOIN Webinars W ON WD.WebinarID = W.WebinarID
+
+        UNION ALL
+
+        SELECT
+            'Course' AS EventType,
+            CD.StudentID,
+            C.CourseName AS EventName,
+            CM.Date AS EventDate
+        FROM
+            CourseDetails CD
+            INNER JOIN CoursesModules CM ON CD.CourseID = CM.CourseID
+            INNER JOIN Courses C ON CM.CourseID = C.CourseID
+    ) E1
+    INNER JOIN (
+        SELECT
+            'Webinar' AS EventType,
+            WD.StudentID,
+            W.WebinarName AS EventName,
+            W.WebinarDate AS EventDate
+        FROM
+            WebinarsDetails WD
+            INNER JOIN Webinars W ON WD.WebinarID = W.WebinarID
+
+        UNION ALL
+
+        SELECT
+            'Course' AS EventType,
+            CD.StudentID,
+            C.CourseName AS EventName,
+            CM.Date AS EventDate
+        FROM
+            CourseDetails CD
+            INNER JOIN CoursesModules CM ON CD.CourseID = CM.CourseID
+            INNER JOIN Courses C ON CM.CourseID = C.CourseID
+    ) E2 ON E1.StudentID = E2.StudentID
+WHERE
+    E1.EventDate = E2.EventDate
+    AND E1.EventName <> E2.EventName;
+```
+
+- **Opis**
+  Widok generuje listę osób zapisanych na co najmniej dwa wydarzenia, które czasowo kolidują.
