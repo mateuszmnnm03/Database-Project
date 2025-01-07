@@ -594,50 +594,6 @@ CREATE TABLE StudiesOrderDetails (
 
   ### 1. Widoki
 
-  #### Widok: FinancialReport
-
-- **Kod widoku:**
-
-```sql
-CREATE VIEW FinancialReport AS
-SELECT
-    'Webinar' AS Type,
-    W.WebinarName AS Name,
-    SUM(WOD.Price) AS Revenue
-FROM
-    Webinars W
-    INNER JOIN WebinarsOrderDetails WOD ON W.WebinarID = WOD.WebinarID
-GROUP BY
-    W.WebinarName
-
-UNION ALL
-
-SELECT
-    'Course' AS Type,
-    C.CourseName AS Name,
-    SUM(COD.Price) AS Revenue
-FROM
-    Courses C
-    INNER JOIN CoursesOrderDetails COD ON C.CourseID = COD.CourseID
-GROUP BY
-    C.CourseName
-
-UNION ALL
-
-SELECT
-    'Studies' AS Type,
-    S.ProductName AS Name,
-    SUM(SOD.Price) AS Revenue
-FROM
-    Studies S
-    INNER JOIN StudiesOrderDetails SOD ON S.StudiesID = SOD.StudiesID
-GROUP BY
-    S.ProductName;
-```
-
-- **Opis**
-  Widok pozwala generować raport finansowy, pokazując przychody z webinarów, kursów i studiów.
-
 #### Widok: Debtors
 
 - **Kod widoku:**
