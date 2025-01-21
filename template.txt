@@ -1,0 +1,13 @@
+#### Widok: StudiesFinancialReport
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW StudiesFinancialReport AS
+SELECT ID AS 'Study ID', Name, TotalIncome
+FROM FINANCIAL_REPORT
+WHERE Type = 'Study'
+```
+
+- **Opis**
+Generuje zestawienie przychodów ze studiów

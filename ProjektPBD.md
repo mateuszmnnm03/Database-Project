@@ -592,7 +592,7 @@ CREATE TABLE StudiesOrderDetails (
 
   ## 3. Widoki, procedury/funkcje, triggery
 
-  ### 1. Widoki
+### 1. Widoki (Autor: Aleksander Domagała)
 
 #### Widok: Debtors
 
@@ -616,128 +616,840 @@ WHERE
 - **Opis**
   Widok generuje listę osób, które nie uiściły pełnej opłaty za zamówione usługi.
 
-#### Widok: AttendanceReport
+  #### Widok: FinancialReport
+
+- **Kod widoku:**
+
+```sql CREATE VIEW FinancialReport AS
+SELECT
+    w.WebinarID AS ID,
+    w.WebinarName AS Name,
+    'Webinar' AS Type,
+    SUM(wod.Price) AS TotalIncome
+FROM
+    Webinars w
+    JOIN WebinarsOrderDetails wod ON w.WebinarID = wod.WebinarID
+    JOIN Orders o ON wod.OrderID = o.OrderID
+WHERE
+    o.PaymentStatus = 'Completed'
+GROUP BY
+    w.WebinarID, w.WebinarName
+UNION
+SELECT
+    c.CourseID AS ID,
+    c.CourseName AS Name,
+    'Course' AS Type,
+    SUM(cod.Price) AS TotalIncome
+FROM
+    Courses c
+    JOIN CoursesOrderDetails cod ON c.CourseID = cod.CourseID
+    JOIN Orders o ON cod.OrderID = o.OrderID
+WHERE
+    o.PaymentStatus = 'Completed'
+GROUP BY
+    c.CourseID, c.CourseName
+UNION
+SELECT
+    s.StudiesID AS ID,
+    s.ProductName AS Name,
+    'Study' AS Type,
+    SUM(sod.Price) +
+    (SELECT COALESCE(SUM(sm.Price), 0)
+     FROM StudyMeeting sm
+     JOIN Subjects sb ON sm.SubjectID = sb.SubjectID
+     WHERE sb.StudiesID = s.StudiesID) AS TotalIncome
+FROM
+    Studies s
+    JOIN StudiesOrderDetails sod ON s.StudiesID = sod.StudiesID
+    JOIN Orders o ON sod.OrderID = o.OrderID
+WHERE
+    o.PaymentStatus = 'Completed'
+GROUP BY
+    s.StudiesID, s.ProductName;
+```
+
+- **Opis**
+  Generuje zestawienie przychodów ze wszystkich produktów
+
+  #### Widok: StudiesFinancialReport
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW StudiesFinancialReport AS
+SELECT ID AS 'Study ID', Name, TotalIncome
+FROM FINANCIAL_REPORT
+WHERE Type = 'Study'
+```
+
+- **Opis**
+  Generuje zestawienie przychodów ze studiów
+
+  #### Widok: WebinarsFinancialReport
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW WebinarsFinancialReport AS
+SELECT ID AS 'Webinar ID', Name, TotalIncome
+FROM FINANCIAL_REPORT
+WHERE Type = 'Webinar'
+```
+
+- **Opis**
+  Generuje zestawienie przychodów z webinarów
+
+  #### Widok: CoursesFinancialReport
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW CoursesFinancialReport AS
+SELECT ID AS 'Course ID', Name, TotalIncome
+FROM FINANCIAL_REPORT
+WHERE Type = 'Course'
+```
+
+- **Opis**
+  Generuje zestawienie przychodów z kursów
+
+  #### Widok: NumberOfPeopleRegisteredForFutureEvents
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW NumberOfPeopleRegisteredForFutureEvents AS
+SELECT
+    w.WebinarID AS ID,
+    w.WebinarName AS Name,
+    COUNT(*) AS NumberOfParticipants,
+    'Webinar' AS Type,
+    'Online' AS Location
+FROM
+    Webinars w
+    JOIN WebinarsDetails wd ON w.WebinarID = wd.WebinarID
+WHERE
+    w.WebinarDate > GETDATE()
+GROUP BY
+    w.WebinarID, w.WebinarName
+UNION
+SELECT
+    cm.ModuleID AS ID,
+    cm.ModuleName AS Name,
+    COUNT(cmd.StudentID) AS NumberOfParticipants,
+    'Course Module' AS Type,
+    CASE WHEN cm.ModuleID IN
+        (SELECT smod.ModuleID FROM StationaryModule smod) THEN 'Stationary' ELSE 'Online' END AS Location
+FROM
+    CourseModules cm
+    JOIN CourseModulesDetails cmd ON cm.ModuleID = cmd.ModuleID
+WHERE
+    cm.Date > GETDATE()
+GROUP BY
+    cm.ModuleID, cm.ModuleName
+UNION
+SELECT
+    sm.MeetingID AS ID,
+    sm.Room AS Name,
+    COUNT(DISTINCT ma.StudentID) AS NumberOfParticipants,
+    'Study Meeting' AS Type,
+    CASE WHEN sm.MeetingID IN
+        (SELECT smeet.MeetingID FROM StudyMeeting smeet WHERE smeet.TypeID = 1) THEN 'Stationary' ELSE 'Online' END AS Location
+FROM
+    StudyMeeting sm
+    JOIN MeetingAttendance ma ON sm.MeetingID = ma.MeetingID
+WHERE
+    sm.Date > GETDATE()
+GROUP BY
+    sm.MeetingID, sm.Room;
+```
+
+- **Opis**
+  Raport o liczbie zapisanych osób na przyszłe wydarzenia
+
+  #### Widok: AttendanceReport
 
 - **Kod widoku:**
 
 ```sql
 CREATE VIEW AttendanceReport AS
 SELECT
-    M.MeetingID,
-    SM.SubjectID,
-    SM.Room,
-    COUNT(MA.StudentID) AS PresentStudents,
-    (CAST(COUNT(MA.StudentID) AS FLOAT) / (SM.Limit * 1.0)) * 100 AS AttendancePercentage
+    ma.MeetingID AS [Event ID],
+    sm.Date AS [Event Date],
+    s.Name AS [First Name],
+    s.Surname AS [Last Name],
+    CASE WHEN ma.Attendance = 1 THEN 'Present' ELSE 'Absent' END AS [Presence Information],
+    'Study Meeting' AS [Event Type]
 FROM
-    StudyMeeting SM
-    LEFT JOIN MeetingAttendance MA ON SM.MeetingID = MA.MeetingID
-GROUP BY
-    M.MeetingID, SM.SubjectID, SM.Room, SM.Limit;
-```
-
-- **Opis**
-  Widok generuje raport frekwencji na zakończonych spotkaniach, pokazując procentową obecność studentów.
-
-#### Widok: FutureEvents
-
-- **Kod widoku:**
-
-```sql
-CREATE VIEW FutureEvents AS
-SELECT
-    'Webinar' AS EventType,
-    W.WebinarName AS EventName,
-    W.WebinarDate AS EventDate,
-    'Online' AS Mode
-FROM
-    Webinars W
+    MeetingAttendance ma
+    INNER JOIN StudyMeeting sm ON ma.MeetingID = sm.MeetingID
+    INNER JOIN Students s ON ma.StudentID = s.StudentID
 WHERE
-    W.WebinarDate > GETDATE()
-
+    sm.Date < GETDATE()
 UNION ALL
-
 SELECT
-    'Course' AS EventType,
-    C.CourseName AS EventName,
-    CM.Date AS EventDate,
-    CASE
-        WHEN SM.Room IS NOT NULL THEN 'Stacjonarne'
-        ELSE 'Online'
-    END AS Mode
+    cmd.ModuleID AS [Event ID],
+    cm.Date AS [Event Date],
+    s.Name AS [First Name],
+    s.Surname AS [Last Name],
+    CASE WHEN cmd.Presence = 1 THEN 'Present' ELSE 'Absent' END AS [Presence Information],
+    'Course Module' AS [Event Type]
 FROM
-    CoursesModules CM
-    INNER JOIN Courses C ON CM.CourseID = C.CourseID
-    LEFT JOIN StationaryModule SM ON CM.ModuleID = SM.ModuleID
+    CourseModulesDetails cmd
+    INNER JOIN CourseModules cm ON cmd.ModuleID = cm.ModuleID
+    INNER JOIN Students s ON cmd.StudentID = s.StudentID
 WHERE
-    CM.Date > GETDATE();
+    cm.Date < GETDATE()
+UNION ALL
+SELECT
+    wd.WebinarID AS [Event ID],
+    w.WebinarDate AS [Event Date],
+    s.Name AS [First Name],
+    s.Surname AS [Last Name],
+    'Present' AS [Presence Information],
+    'Webinar' AS [Event Type]
+FROM
+    WebinarsDetails wd
+    INNER JOIN Webinars w ON wd.WebinarID = w.WebinarID
+    INNER JOIN Students s ON wd.StudentID = s.StudentID
+WHERE
+    w.WebinarDate < GETDATE();
 ```
 
 - **Opis**
-  Widok generuje listę przyszłych wydarzeń (webinary, kursy), wraz z datą i trybem realizacji (online/stacjonarnie).
+  Lista obecności na przeszłych wydarzeniach
 
-#### Widok: DoubleBooking
+  #### Widok: StudyMeetingPresenceList
 
 - **Kod widoku:**
 
 ```sql
-CREATE VIEW DoubleBooking AS
+CREATE VIEW StudyMeetingPresenceList AS
+SELECT [Event ID] AS 'Study Meeting ID', Date, [First Name], LastName, [Presence information]
+FROM AttendanceReport
+WHERE [Event type] = 'Study Meeting'
+GROUP BY [Event ID], Date, [First Name], LastName, [Presence Information]
+```
+
+#### Widok: CourseModulesPresenceList
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW CourseModulesPresenceList AS
+SELECT [Event ID] AS 'Course Module ID', Date, [First Name], LastName, [Presence information]
+FROM AttendanceReport
+WHERE [Event type] = 'Course Module'
+GROUP BY [Event ID], Date, [First Name], LastName, [Presence Information]
+```
+
+#### Widok: WebinarsPresenceList
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW WebinarsPresenceList AS
+SELECT [Event ID] AS 'Webinar ID', Date, [First Name], LastName, [Presence information]
+FROM AttendanceReport
+WHERE [Event type] = 'Webinar'
+GROUP BY [Event ID], Date, [First Name], LastName, [Presence information]
+```
+
+#### Widok: AttendanceSummary
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW AttendanceSummary AS
 SELECT
-    S.StudentID,
-    S.Name,
-    S.Surname,
-    E1.EventName AS Event1,
-    E1.EventDate AS Event1Date,
-    E2.EventName AS Event2,
-    E2.EventDate AS Event2Date
+    ma.MeetingID AS [Event ID],
+    100 * SUM(CAST(ma.Attendance AS INT)) / COUNT(ma.Attendance) AS [% Frequence],
+    'Study Meeting' AS [Event Type]
 FROM
-    (
-        SELECT
-            'Webinar' AS EventType,
-            WD.StudentID,
-            W.WebinarName AS EventName,
-            W.WebinarDate AS EventDate
-        FROM
-            WebinarsDetails WD
-            INNER JOIN Webinars W ON WD.WebinarID = W.WebinarID
-
-        UNION ALL
-
-        SELECT
-            'Course' AS EventType,
-            CD.StudentID,
-            C.CourseName AS EventName,
-            CM.Date AS EventDate
-        FROM
-            CourseDetails CD
-            INNER JOIN CoursesModules CM ON CD.CourseID = CM.CourseID
-            INNER JOIN Courses C ON CM.CourseID = C.CourseID
-    ) E1
-    INNER JOIN (
-        SELECT
-            'Webinar' AS EventType,
-            WD.StudentID,
-            W.WebinarName AS EventName,
-            W.WebinarDate AS EventDate
-        FROM
-            WebinarsDetails WD
-            INNER JOIN Webinars W ON WD.WebinarID = W.WebinarID
-
-        UNION ALL
-
-        SELECT
-            'Course' AS EventType,
-            CD.StudentID,
-            C.CourseName AS EventName,
-            CM.Date AS EventDate
-        FROM
-            CourseDetails CD
-            INNER JOIN CoursesModules CM ON CD.CourseID = CM.CourseID
-            INNER JOIN Courses C ON CM.CourseID = C.CourseID
-    ) E2 ON E1.StudentID = E2.StudentID
+    MeetingAttendance ma
+    INNER JOIN StudyMeeting sm ON ma.MeetingID = sm.MeetingID
 WHERE
-    E1.EventDate = E2.EventDate
-    AND E1.EventName <> E2.EventName;
+    sm.Date < GETDATE()
+GROUP BY
+    ma.MeetingID
+UNION
+SELECT
+    cmd.ModuleID AS [Event ID],
+    100 * SUM(CAST(cmd.Presence AS INT)) / COUNT(cmd.Presence) AS [% Frequence],
+    'Course Module' AS [Event Type]
+FROM
+    CourseModulesDetails cmd
+    INNER JOIN CourseModules cm ON cmd.ModuleID = cm.ModuleID
+WHERE
+    cm.Date < GETDATE()
+GROUP BY
+    cmd.ModuleID
+UNION
+SELECT
+    wd.WebinarID AS [Event ID],
+    100 * COUNT() / (SELECT COUNT() FROM Students) AS [% Frequence],
+    'Webinar' AS [Event Type]
+FROM
+    WebinarsDetails wd
+    INNER JOIN Webinars w ON wd.WebinarID = w.WebinarID
+WHERE
+    w.WebinarDate < GETDATE()
+GROUP BY
+    wd.WebinarID;
 ```
 
 - **Opis**
-  Widok generuje listę osób zapisanych na co najmniej dwa wydarzenia, które czasowo kolidują.
+  Frekwencja na zakończonych wydarzeniach
+
+  #### Widok: AttendanceSummaryStudyMeeting
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW AttendanceSummaryStudyMeeting AS
+SELECT
+    [Event ID],
+    [% Frequence],
+    [Event Type]
+FROM
+    AttendanceSummary
+WHERE
+    [Event Type] = 'Study Meeting';
+```
+
+#### Widok: AttendanceSummaryCourseModules
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW AttendanceSummaryCourseModules AS
+SELECT
+    [Event ID],
+    [% Frequence],
+    [Event Type]
+FROM
+    AttendanceSummary
+WHERE
+    [Event Type] = 'Course Module';
+```
+
+#### Widok: AttendanceSummaryWebinars
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW AttendanceSummaryWebinars AS
+SELECT
+    [Event ID],
+    [% Frequence],
+    [Event Type]
+FROM
+    AttendanceSummary
+WHERE
+    [Event Type] = 'Webinar';
+```
+
+#### Widok: StudyMeetingSchedule
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW StudyMeetingSchedule AS
+SELECT
+    s.StudiesID AS [Studies ID],
+    sm.MeetingID AS [Meeting ID],
+    sb.SubjectName AS [Subject Name],
+    sm.Date AS [Meeting Date],
+    sm.DurationTime AS [Duration Time]
+FROM
+    StudyMeeting sm
+    JOIN Subjects sb ON sm.SubjectID = sb.SubjectID
+    JOIN Studies s ON sb.StudiesID = s.StudiesID;
+```
+
+- **Opis**
+  Spis wszystkich spotkań studyjnych z informacjami o kierunku studiów
+
+  #### Widok: CourseModulesSchedule
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW CourseModulesSchedule AS
+SELECT
+    cm.CourseID AS [Course ID],
+    cm.ModuleID AS [Module ID],
+    cm.ModuleName AS [Module Name],
+    cm.Date AS [Module Date],
+FROM
+    CoursesModules cm
+    JOIN Courses c ON cm.CourseID = c.CourseID;
+```
+
+- **Opis**
+  Spis wszystkich modułów kursów z informacjami o kursie
+
+  #### Widok: WebinarsSchedule
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW WebinarsSchedule AS
+SELECT
+    w.WebinarID AS [Webinar ID],
+    w.WebinarName AS [Webinar Name],
+    w.WebinarDate AS [Webinar Date],
+    w.WebinarDuration AS [Webinar Duration]
+FROM
+    Webinars w;
+```
+
+- **Opis**
+  Spis wszystkich webinarów wraz z ramami czasowymi
+
+  #### Widok: UpcomingEvents
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW UpcomingEvents AS
+SELECT
+    sm.MeetingID AS [Event ID],
+    sb.SubjectName AS [Event Name],
+    sm.Date AS [Event Date],
+    'Study Meeting' AS [Event Type]
+FROM
+    StudyMeeting sm
+    JOIN Subjects sb ON sm.SubjectID = sb.SubjectID
+WHERE
+    sm.Date > GETDATE()
+UNION ALL
+SELECT
+    cm.ModuleID AS [Event ID],
+    cm.ModuleName AS [Event Name],
+    cm.Date AS [Event Date],
+    'Course Module' AS [Event Type]
+FROM
+    CoursesModules cm
+WHERE
+    cm.Date > GETDATE()
+UNION ALL
+SELECT
+    w.WebinarID AS [Event ID],
+    w.WebinarName AS [Event Name],
+    w.WebinarDate AS [Event Date],
+    'Webinar' AS [Event Type]
+FROM
+    Webinars w
+WHERE
+    w.WebinarDate > GETDATE();
+```
+
+- **Opis**
+  Lista wszystkich przyszłych wydarzeń
+
+  #### Widok: FutureStudyMeetings
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW FutureStudyMeetings AS
+SELECT
+    [Event ID],
+    [Event Name],
+    [Event Date],
+FROM
+    UpcomingEvents
+WHERE
+    [Event Type] = 'Study Meeting';
+```
+
+#### Widok: FutureCourseModules
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW FUTURE_WEBINARS AS
+SELECT
+    [Event ID],
+    [Event Name],
+    [Event Date],
+
+FROM
+    UPCOMING_EVENTS
+WHERE
+    [Event Type] = 'Webinar';
+```
+
+#### Widok: FutureWebinars
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW FutureWebinars AS
+SELECT
+    [Event ID],
+    [Event Name],
+    [Event Date]
+FROM
+    UpcomingEvents
+WHERE
+    [Event Type] = 'Webinar';
+```
+
+#### Widok: StudentRegisteredForCollidingFutureEvents
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW StudentRegisteredForCollidingFutureEvents AS
+SELECT DISTINCT
+    s.StudentID,
+    s.Name + ' ' + s.Surname AS [Full Name],
+    e1.[Event ID] AS [Event 1 ID],
+    e1.[Event Name] AS [Event 1 Name],
+    e2.[Event ID] AS [Event 2 ID],
+    e2.[Event Name] AS [Event 2 Name],
+    e1.[Event Date] AS [Event 1 Date],
+    e2.[Event Date] AS [Event 2 Date]
+FROM
+    Students s
+    JOIN (
+        SELECT [Event ID], [Event Name], [Event Date], 'Webinar' AS [Event Type] FROM FutureWebinars
+        UNION ALL
+        SELECT [Event ID], [Event Name], [Event Date], 'Course Module' AS [Event Type] FROM FutureCourseModules
+        UNION ALL
+        SELECT [Event ID], [Event Name], [Event Date], 'Study Meeting' AS [Event Type] FROM FutureStudyMeetings
+    ) e1
+    JOIN (
+        SELECT [Event ID], [Event Name], [Event Date], 'Webinar' AS [Event Type] FROM FutureWebinars
+        UNION ALL
+        SELECT [Event ID], [Event Name], [Event Date], 'Course Module' AS [Event Type] FROM FutureCourseModules
+        UNION ALL
+        SELECT [Event ID], [Event Name], [Event Date], 'Study Meeting' AS [Event Type] FROM FutureStudyMeetings
+    ) e2
+    ON e1.[Event ID] <> e2.[Event ID] AND e1.[Event Date] = e2.[Event Date]
+    JOIN (
+        SELECT [Event ID], StudentID FROM WebinarDetails
+        UNION ALL
+        SELECT [Event ID], StudentID FROM CourseModulesDetails
+        UNION ALL
+        SELECT [Event ID], StudentID FROM MeetingAttendace
+    ) r
+    ON s.StudentID = r.StudentID AND (r.[Event ID] = e1.[Event ID] OR r.[Event ID] = e2.[Event ID]);
+```
+
+- **Opis**
+  Widok generuje listę osób, które nie uiściły pełnej opłaty za zamówione usługi
+
+### 2.Funkcje (Autor: Szymon Semeńczuk)
+
+#### Funkcja: GetCourseAttendanceForStudent
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION GetCourseAttendanceForStudent(@StudentID INT, @CourseID INT)
+RETURNS REAL
+AS
+BEGIN
+	IF NOT EXISTS (SELECT * FROM Students WHERE StudentID = @StudentID)
+    BEGIN
+        --jeżeli nie znaleziono studenta
+        RETURN 0.0;
+    END
+	IF NOT EXISTS (SELECT * FROM Courses WHERE CourseID = @CourseID)
+    BEGIN
+        --jeżeli nie znaleziono kursu
+        RETURN 0.0;
+    END
+
+    IF NOT EXISTS (SELECT * FROM CourseModulesDetails AS cmd
+        JOIN CoursesModules AS cm ON cmd.ModuleID = cm.ModuleID
+        WHERE StudentID = @StudentID AND CourseID = @CourseID)
+    BEGIN
+        --jeżeli student nie był zapisany na ten kurs
+        RETURN 0.0;
+    END
+    DECLARE @AttendanceCount INT;
+	DECLARE @ModulesCount INT;
+
+    SELECT @AttendanceCount = COUNT(*)
+    FROM CourseModulesDetails CMD
+    INNER JOIN CoursesModules CM ON CMD.ModuleID = CM.ModuleID
+    WHERE CMD.StudentID = @StudentID
+      AND CM.CourseID = @CourseID
+      AND CMD.Presence = 1;
+
+    RETURN @AttendanceCount / @ModulesCount;
+END;
+```
+
+- **Opis:**
+  Zliczenie frekwencji danego uczestnika na danym kursie
+
+#### Funkcja: GetSubjectAttendanceForStudent
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION GetSubjectAttendanceForStudent(@StudentID INT, @SubjectID INT)
+RETURNS REAL
+AS
+BEGIN
+	IF NOT EXISTS (SELECT * FROM Students WHERE StudentID = @StudentID)
+    BEGIN
+        --jeżeli nie znaleziono studenta
+        RETURN 0.0;
+    END
+
+    IF NOT EXISTS (SELECT * FROM Subjects WHERE SubjectID = @SubjectID)
+    BEGIN
+        --jeżeli nie znaleziono przedmiotu
+        RETURN 0.0;
+    END
+
+    IF NOT EXISTS (SELECT * FROM MeetingAttendance AS ma
+        INNER JOIN StudyMeeting AS sm ON ma.MeetingID = sm.MeetingID
+        WHERE StudentID = @StudentID AND SubjectID = @SubjectID)
+    BEGIN
+        --jeżeli student nie był zapisany na zajęcia z tego przedmiotu
+        RETURN 0.0;
+    END
+    DECLARE @AttendanceCount INT;
+
+    SELECT @AttendanceCount = COUNT(*)
+    FROM MeetingAttendance MA
+    INNER JOIN StudyMeeting SM ON MA.MeetingID = SM.MeetingID
+    WHERE MA.StudentID = @StudentID
+      AND SM.SubjectID = @SubjectID
+      AND MA.Attendance = 1;
+
+    RETURN @AttendanceCount;
+END;
+
+```
+
+- **Opis:**
+  Zliczenie frekwencji danego uczestnika na danym przedmiocie na studiach
+
+#### Funkcja: GetMaxCourseCapacity
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION GetMaxCourseCapacity(@CourseID int)
+RETURNS int
+AS
+BEGIN
+    DECLARE @MaxCapacity int;
+
+    SELECT @MaxCapacity = MIN(StationaryModule.Limit)
+    FROM StationaryModule
+    INNER JOIN CourseModules ON StationaryModule.ModuleID = CourseModules.ModuleID
+    WHERE CourseModules.CourseID = @CourseID;
+
+    RETURN @MaxCapacity -- jesli modul nie jest stacjonarny, nie ma limitu wiec funkcja zwroci NULL
+END;
+```
+
+- **Opis:**
+  Wyliczenie maksymalnej ilości miejsc na kursie
+
+#### Funkcja: GetMaxStudyCapacity
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION GetMaxStudyCapacity(@StudyID INT)
+RETURNS INT
+AS
+BEGIN
+    DECLARE @MaxCapacity INT;
+
+    SELECT @MaxCapacity = MaximumParticipants
+    FROM Studies
+    WHERE StudiesID = @StudyID;
+
+    RETURN ISNULL(@MaxCapacity, 0);
+END;
+```
+
+- **Opis:**
+  Wyliczenie maksymalnej ilości miejsc na studiach
+
+#### Funkcja: CheckInternshipAttendance
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION CheckInternshipAttendance(@StudentID INT)
+RETURNS BIT
+AS
+BEGIN
+    DECLARE @HasCompleted BIT = 0;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM InternshipDetails ID
+        INNER JOIN Internships I ON ID.InternshipID = I.InternshipID)
+        BEGIN
+            -- sprawdzam czy student zaliczyl wszystkie praktyki
+            IF NOT EXISTS (
+                SELECT 1
+                FROM InternshipDetails id
+                INNER JOIN Internships i ON id.InternshipID = i.InternshipID
+                WHERE i.StartDate <= GETDATE() - 14
+                AND id.StudentID = @StudentID
+                AND id.Completed = 0 -- jezeli istnieje praktyka ktorej student nie zaliczyl
+            )
+            BEGIN
+                SET @HasCompleted = 1 -- zwraca true, jesli student zaliczyl wszystkie praktyki
+			END
+		END
+		RETURN @HasCompleted;
+END;
+```
+
+- **Opis:**
+  Sprawdzenie czy student odbył praktyki i czy miał na nich 100% frekwencji
+
+#### Funkcja: HowManyStudyVacancies
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION HowManyStudyVacancies(@StudiesID int)
+RETURNS int
+AS
+BEGIN
+    DECLARE @MaximumCapacity int;
+    SELECT @MaximumCapacity = dbo.GetMaxStudyCapacity(@StudiesID);
+
+    IF @MaximumCapacity IS NULL
+    BEGIN
+        RETURN @MaximumCapacity
+    END
+
+    DECLARE @CurrentCapacity int;
+    SELECT @CurrentCapacity = COUNT(*)
+    FROM Subjects
+    INNER JOIN SubjectsDetails SD ON Subjects.SubjectID = SD.SubjectID
+    WHERE Subjects.StudiesID = @StudiesID;
+
+    RETURN @MaximumCapacity - @CurrentCapacity
+END;
+```
+
+- **Opis:**
+  Wyliczenie wolnych miejsc na dany kierunek studiów
+
+#### Funkcja: HowManyCourseVacancies
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION HowManyCourseVacancies(@CourseID int)
+RETURNS int
+AS
+BEGIN
+    DECLARE @MaximumCapacity int;
+    SELECT @MaximumCapacity = dbo.GetMaxCourseCapacity(@CourseID);
+
+    IF @MaximumCapacity IS NULL
+    BEGIN
+        RETURN @MaximumCapacity
+    END
+
+    DECLARE @CurrentCapacity int;
+    SELECT @CurrentCapacity = COUNT(*)
+        FROM Students
+        WHERE StudentID IN (
+            SELECT s.StudentID
+            FROM Students AS s
+            JOIN CourseDetails AS cd
+            ON s.StudentID = cd.StudentID
+            WHERE cd.CourseID = @CourseID);
+
+    RETURN @MaximumCapacity - @CurrentCapacity
+END
+```
+
+- **Opis:**
+  Wyliczenie wolnych miejsc na dany kurs
+
+#### Funkcja: GetOrderValue
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION GetOrderValue(@OrderID INT)
+RETURNS MONEY
+AS
+BEGIN
+
+    DECLARE @WebinarsSum MONEY = (
+        SELECT ISNULL(SUM(Price), 0)
+        FROM WebinarsOrderDetails
+        WHERE OrderID = @OrderID
+    );
+
+
+    DECLARE @MeetingsSum MONEY = (
+        SELECT ISNULL(SUM(Price), 0)
+        FROM SingleMeetingsOrderDetails
+        WHERE OrderID = @OrderID
+    );
+
+
+    DECLARE @CoursesSum MONEY = (
+        SELECT ISNULL(SUM(Price), 0)
+        FROM CoursesOrderDetails
+        WHERE OrderID = @OrderID
+    );
+
+    DECLARE @StudiesSum MONEY = (
+        SELECT ISNULL(SUM(Price), 0)
+        FROM StudiesOrderDetails
+        WHERE OrderID = @OrderID
+    );
+
+
+     RETURN @WebinarsSum + @MeetingsSum + @CoursesSum + @StudiesSum;
+
+END;
+```
+
+- **Opis:**
+  Obliczenie łącznej wartości zamówienia
+
+#### Funkcja: IsStudentInAnyStudyMeeting
+
+- **Kod funkcji:**
+
+```sql
+CREATE FUNCTION IsStudentInAnyStudyMeeting(@StudentID INT, @StudyID INT)
+RETURNS BIT
+AS
+BEGIN
+    DECLARE @IsEnrolled BIT = 0;
+
+    IF EXISTS (
+        SELECT 1
+        FROM StudyMeeting SM
+        INNER JOIN MeetingAttendance MA ON SM.MeetingID = MA.MeetingID
+        INNER JOIN Subjects S ON SM.SubjectID = S.SubjectID
+        WHERE MA.StudentID = @StudentID
+          AND S.StudiesID = @StudyID
+    )
+    BEGIN
+        SET @IsEnrolled = 1;
+    END
+
+    RETURN @IsEnrolled;
+END;
+
+```
+
+- **Opis:**
+  Sprawdzamy czy student jest zapisany do jakiegoś spotkania studyjnego z studiów
