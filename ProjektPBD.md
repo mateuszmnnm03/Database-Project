@@ -1,3 +1,5 @@
+<!-- markdown-pdf-style: styles.css -->
+
 # Podstawy Baz Danych Projekt
 
 **Imiona i nazwiska osób:**
@@ -113,7 +115,7 @@
 
 Poniżej znajduje się schemat bazy danych:
 
-![Schemat bazy danych](Projekt_PBD_gr_3-2025-01-07_22-24.png)
+![Schemat bazy danych](Projekt_PBD_gr_3-2025-01-24_22-38.png)
 
 ---
 
@@ -136,6 +138,9 @@ CREATE TABLE Students (
     Country nvarchar(30) NOT NULL,
     CONSTRAINT Students_pk PRIMARY KEY (StudentID)
 );
+ALTER TABLE Students
+ADD CONSTRAINT CK_Students_Email_Valid
+    CHECK (Email LIKE '%@%.%');
 ```
 
 - **Opis**
@@ -150,7 +155,7 @@ CREATE TABLE Courses (
     CourseID int NOT NULL,
     CourseName nvarchar(30) NOT NULL,
     CourseDescription nvarchar(100) NOT NULL,
-    Price money NOT NULL,
+    Price money NOT NULL CHECK (Price>=0),
     CONSTRAINT Courses_pk PRIMARY KEY (CourseID)
 );
 ```
@@ -171,8 +176,10 @@ CREATE TABLE Webinars (
     Link nvarchar(60) NOT NULL,
     WebinarDate datetime NOT NULL,
     WebinarDuration time(0) NOT NULL,
-    Price money NOT NULL,
-    CONSTRAINT Webinars_pk PRIMARY KEY (WebinarID)
+    Price money NOT NULL CHECK (Price>=0),
+    CONSTRAINT Webinars_pk PRIMARY KEY (WebinarID),
+    CONSTRAINT Webinars_Lecturers FOREIGN KEY (LecturerID)
+        REFERENCES Lecturers (LecturerID)
 );
 ```
 
@@ -190,7 +197,9 @@ CREATE TABLE Orders (
     OrderDate datetime NOT NULL,
     PaymentStatus nvarchar(20) NOT NULL,
     PaymentLink nvarchar(max) NOT NULL,
-    CONSTRAINT Orders_pk PRIMARY KEY (OrderID)
+    CONSTRAINT Orders_pk PRIMARY KEY (OrderID),
+    CONSTRAINT Orders_Students FOREIGN KEY (StudentID)
+        REFERENCES Students (StudentID)
 );
 ```
 
@@ -206,7 +215,7 @@ CREATE TABLE Lecturers (
     LecturerID int NOT NULL,
     Name nvarchar(20) NOT NULL,
     Surname nvarchar(30) NOT NULL,
-    Email nvarchar(100) NOT NULL,
+    Email nvarchar(100) NOT NULL CHECK (Email LIKE '%@%.%'),
     Phone nvarchar(20) NOT NULL,
     Address nvarchar(100) NOT NULL,
     City nvarchar(58) NOT NULL,
@@ -228,7 +237,7 @@ CREATE TABLE Translators (
     TranslatorID int NOT NULL,
     Name nvarchar(20) NOT NULL,
     Surname nvarchar(30) NOT NULL,
-    Email nvarchar(100) NOT NULL,
+    Email nvarchar(100) NOT NULL CHECK (Email LIKE '%@%.%'),
     Phone nvarchar(20) NOT NULL,
     Address nvarchar(100) NOT NULL,
     City nvarchar(58) NOT NULL,
@@ -255,7 +264,16 @@ CREATE TABLE CoursesModules (
     LecturerID int NOT NULL,
     TranslatorID int NULL,
     Date datetime NOT NULL,
-    CONSTRAINT CoursesModules_pk PRIMARY KEY (ModuleID)
+    CONSTRAINT CoursesModules_pk PRIMARY KEY (ModuleID),
+
+    CONSTRAINT CoursesModules_Courses FOREIGN KEY (CourseID)
+        REFERENCES Courses (CourseID),
+
+    CONSTRAINT CoursesModules_Lecturers FOREIGN KEY (LecturerID)
+        REFERENCES Lecturers (LecturerID),
+
+    CONSTRAINT CoursesModules_Translators FOREIGN KEY (TranslatorID)
+        REFERENCES Translators (TranslatorID)
 );
 ```
 
@@ -273,7 +291,7 @@ CREATE TABLE Studies (
     MaximumParticipants int NOT NULL,
     NumberOfModules int NOT NULL,
     NumberOfReunions int NOT NULL,
-    Price money NOT NULL,
+    Price money NOT NULL CHECK (Price>=0),
     ReleaseDate datetime NOT NULL,
     CONSTRAINT Studies_pk PRIMARY KEY (StudiesID)
 );
@@ -290,7 +308,8 @@ CREATE TABLE Studies (
 CREATE TABLE WebinarsDetails (
     WebinarID int NOT NULL,
     StudentID int NOT NULL,
-    CONSTRAINT WebinarsDetails_pk PRIMARY KEY (WebinarID)
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID),
+    FOREIGN KEY (LecturerID) REFERENCES Lecturers (LecturerID)
 );
 ```
 
@@ -307,12 +326,16 @@ CREATE TABLE StudyMeeting (
     SubjectID int NOT NULL,
     Room nvarchar(12) NOT NULL,
     Date datetime NOT NULL,
-    Price money NOT NULL,
+    Price money NOT NULL CHECK (Price>=0),
     DurationTime time(0) NOT NULL,
     TypeID int NOT NULL,
     Limit int NULL,
     Link nvarchar(100) NULL,
-    CONSTRAINT StudyMeeting_pk PRIMARY KEY (MeetingID)
+    CONSTRAINT StudyMeeting_pk PRIMARY KEY (MeetingID),
+    CONSTRAINT StudyMeeting_MeetingType FOREIGN KEY (TypeID)
+        REFERENCES MeetingType (TypeID),
+    CONSTRAINT StudyMeeting_Subjects FOREIGN KEY (SubjectID)
+        REFERENCES Subjects (SubjectID)
 );
 ```
 
@@ -327,7 +350,8 @@ CREATE TABLE StudyMeeting (
 CREATE TABLE CourseDetails (
     CourseID int NOT NULL,
     StudentID int NOT NULL,
-    CONSTRAINT CourseDetails_pk PRIMARY KEY (CourseID)
+    FOREIGN KEY (CourseID) REFERENCES Courses (CourseID),
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID)
 );
 ```
 
@@ -343,7 +367,8 @@ CREATE TABLE CourseModulesDetails (
     ModuleID int NOT NULL,
     StudentID int NOT NULL,
     Presence bit NOT NULL,
-    CONSTRAINT CourseModulesDetails_pk PRIMARY KEY (ModuleID)
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID)z
+    FOREIGN KEY (ModuleID) REFERENCES CoursesModules (ModuleID)
 );
 ```
 
@@ -359,7 +384,9 @@ CREATE TABLE CoursesOrderDetails (
     ConnectionID int NOT NULL,
     CourseID int NOT NULL,
     OrderID int NOT NULL,
-    CONSTRAINT CoursesOrderDetails_pk PRIMARY KEY (ConnectionID)
+    CONSTRAINT CoursesOrderDetails_pk PRIMARY KEY (ConnectionID),
+    FOREIGN KEY (CourseID) REFERENCES Courses (CourseID),
+    FOREIGN KEY (OrderID) REFERENCES Orders (OrderID)
 );
 ```
 
@@ -375,7 +402,8 @@ CREATE TABLE ExamDetails (
     ExamID int NOT NULL,
     StudentID int NOT NULL,
     Passed bit NOT NULL,
-    CONSTRAINT ExamDetails_pk PRIMARY KEY (ExamID)
+    FOREIGN KEY (ExamID) REFERENCES Exams (ExamID),
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID)
 );
 ```
 
@@ -391,7 +419,9 @@ CREATE TABLE Exams (
     ExamID int NOT NULL,
     StudiesID int NOT NULL,
     ExamDate datetime NOT NULL,
-    CONSTRAINT Exams_pk PRIMARY KEY (ExamID)
+    CONSTRAINT Exams_pk PRIMARY KEY (ExamID),
+    FOREIGN KEY (StudiesID) REFERENCES Studies (StudiesID)
+
 );
 ```
 
@@ -407,7 +437,8 @@ CREATE TABLE InternshipDetails (
     InternshipID int NOT NULL,
     StudentID int NOT NULL,
     Completed bit NOT NULL,
-    CONSTRAINT InternshipDetails_pk PRIMARY KEY (InternshipID)
+    FOREIGN KEY (InternshipID) REFERENCES Internships (InternshipID),
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID)
 );
 ```
 
@@ -423,7 +454,8 @@ CREATE TABLE Internships (
     InternshipID int NOT NULL,
     StudiesID int NOT NULL,
     StartDate date NOT NULL,
-    CONSTRAINT Internships_pk PRIMARY KEY (InternshipID)
+    CONSTRAINT Internships_pk PRIMARY KEY (InternshipID),
+    FOREIGN KEY (StudiesID) REFERENCES Studies (StudiesID)
 );
 ```
 
@@ -439,7 +471,8 @@ CREATE TABLE MeetingAttendance (
     MeetingID int NOT NULL,
     StudentID int NOT NULL,
     Attendance bit NOT NULL,
-    CONSTRAINT MeetingAttendance_pk PRIMARY KEY (MeetingID)
+    FOREIGN KEY (MeetingID) REFERENCES StudyMeeting (MeetingID),
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID)
 );
 ```
 
@@ -469,7 +502,8 @@ CREATE TABLE MeetingType (
 CREATE TABLE OnlineAsyncModule (
     ModuleID int NOT NULL,
     Video nvarchar(50) NOT NULL,
-    CONSTRAINT OnlineAsyncModule_pk PRIMARY KEY (ModuleID)
+    CONSTRAINT OnlineAsyncModule_pk PRIMARY KEY (ModuleID),
+    FOREIGN KEY (ModuleID) REFERENCES CoursesModules (ModuleID)
 );
 ```
 
@@ -484,7 +518,8 @@ CREATE TABLE OnlineAsyncModule (
 CREATE TABLE OnlineSyncModule (
     ModuleID int NOT NULL,
     Link nvarchar(50) NOT NULL,
-    CONSTRAINT OnlineSyncModule_pk PRIMARY KEY (ModuleID)
+    CONSTRAINT OnlineSyncModule_pk PRIMARY KEY (ModuleID),
+    FOREIGN KEY (ModuleID) REFERENCES CoursesModules (ModuleID)
 );
 ```
 
@@ -500,7 +535,9 @@ CREATE TABLE SingleMeetingsOrderDetails (
     ConnectionID int NOT NULL,
     OrderID int NOT NULL,
     MeetingID int NOT NULL,
-    CONSTRAINT SingleMeetingsOrderDetails_pk PRIMARY KEY (ConnectionID)
+    CONSTRAINT SingleMeetingsOrderDetails_pk PRIMARY KEY (ConnectionID),
+    FOREIGN KEY (OrderID) REFERENCES Orders (OrderID),
+    FOREIGN KEY (MeetingID) REFERENCES StudyMeeting (MeetingID)
 );
 ```
 
@@ -516,7 +553,8 @@ CREATE TABLE StationaryModule (
     ModuleID int NOT NULL,
     Room nvarchar(10) NOT NULL,
     Limit int NOT NULL,
-    CONSTRAINT StationaryModule_pk PRIMARY KEY (ModuleID)
+    CONSTRAINT StationaryModule_pk PRIMARY KEY (ModuleID),
+    FOREIGN KEY (ModuleID) REFERENCES CoursesModules (ModuleID)
 );
 ```
 
@@ -535,7 +573,10 @@ CREATE TABLE Subjects (
     Language nvarchar(30) NOT NULL,
     LecturerID int NOT NULL,
     TranslatorID int NULL,
-    CONSTRAINT Subjects_pk PRIMARY KEY (SubjectID)
+    CONSTRAINT Subjects_pk PRIMARY KEY (SubjectID),
+    FOREIGN KEY (StudiesID) REFERENCES Studies (StudiesID),
+    FOREIGN KEY (LecturerID) REFERENCES Lecturers (LecturerID),
+    FOREIGN KEY (TranslatorID) REFERENCES Translators (TranslatorID)
 );
 ```
 
@@ -550,7 +591,8 @@ CREATE TABLE Subjects (
 CREATE TABLE SubjectsDetails (
     SubjectID int NOT NULL,
     StudentID int NOT NULL,
-    CONSTRAINT SubjectsDetails_pk PRIMARY KEY (SubjectID)
+    FOREIGN KEY (SubjectID) REFERENCES Subjects (SubjectID),
+    FOREIGN KEY (StudentID) REFERENCES Students (StudentID)
 );
 ```
 
@@ -566,7 +608,9 @@ CREATE TABLE WebinarsOrderDetails (
     ConnectionID int NOT NULL,
     WebinarID int NOT NULL,
     OrderID int NOT NULL,
-    CONSTRAINT WebinarsOrderDetails_pk PRIMARY KEY (ConnectionID)
+    CONSTRAINT WebinarsOrderDetails_pk PRIMARY KEY (ConnectionID),
+    FOREIGN KEY (WebinarID) REFERENCES Webinars (WebinarID),
+    FOREIGN KEY (OrderID) REFERENCES Orders (OrderID)
 );
 ```
 
@@ -582,8 +626,10 @@ CREATE TABLE StudiesOrderDetails (
     ConnectionID int NOT NULL,
     OrderID int NOT NULL,
     StudiesID int NOT NULL,
-    Price money NOT NULL,
-    CONSTRAINT StudiesOrderDetails_pk PRIMARY KEY (ConnectionID)
+    Price money NOT NULL CHECK (Price>=0),
+    CONSTRAINT StudiesOrderDetails_pk PRIMARY KEY (ConnectionID),
+    FOREIGN KEY (StudiesID) REFERENCES Studies (StudiesID),
+    FOREIGN KEY (OrderID) REFERENCES Orders (OrderID)
 );
 ```
 
@@ -621,51 +667,42 @@ WHERE
 - **Kod widoku:**
 
 ```sql CREATE VIEW FinancialReport AS
-SELECT
-    w.WebinarID AS ID,
-    w.WebinarName AS Name,
-    'Webinar' AS Type,
-    SUM(wod.Price) AS TotalIncome
-FROM
-    Webinars w
-    JOIN WebinarsOrderDetails wod ON w.WebinarID = wod.WebinarID
-    JOIN Orders o ON wod.OrderID = o.OrderID
-WHERE
-    o.PaymentStatus = 'Completed'
-GROUP BY
-    w.WebinarID, w.WebinarName
-UNION
-SELECT
-    c.CourseID AS ID,
-    c.CourseName AS Name,
-    'Course' AS Type,
-    SUM(cod.Price) AS TotalIncome
-FROM
-    Courses c
-    JOIN CoursesOrderDetails cod ON c.CourseID = cod.CourseID
-    JOIN Orders o ON cod.OrderID = o.OrderID
-WHERE
-    o.PaymentStatus = 'Completed'
-GROUP BY
-    c.CourseID, c.CourseName
-UNION
-SELECT
-    s.StudiesID AS ID,
-    s.ProductName AS Name,
-    'Study' AS Type,
-    SUM(sod.Price) +
-    (SELECT COALESCE(SUM(sm.Price), 0)
-     FROM StudyMeeting sm
-     JOIN Subjects sb ON sm.SubjectID = sb.SubjectID
-     WHERE sb.StudiesID = s.StudiesID) AS TotalIncome
-FROM
-    Studies s
-    JOIN StudiesOrderDetails sod ON s.StudiesID = sod.StudiesID
-    JOIN Orders o ON sod.OrderID = o.OrderID
-WHERE
-    o.PaymentStatus = 'Completed'
-GROUP BY
-    s.StudiesID, s.ProductName;
+SELECT w.WebinarID    AS ID,
+           w.WebinarName  AS Name,
+           o.OrderDate,
+           'Webinar'      AS Type,
+           SUM(wod.Price) AS TotalIncome
+    FROM Webinars w
+             JOIN WebinarsOrderDetails wod ON w.WebinarID = wod.WebinarID
+             JOIN Orders o ON wod.OrderID = o.OrderID
+    WHERE o.PaymentStatus = 'Completed'
+    GROUP BY w.WebinarID, w.WebinarName, o.OrderDate
+    UNION ALL
+    SELECT c.CourseID     AS ID,
+           c.CourseName   AS Name,
+           o.OrderDate,
+           'Course'       AS Type,
+           SUM(cod.Price) AS TotalIncome
+    FROM Courses c
+             JOIN CoursesOrderDetails cod ON c.CourseID = cod.CourseID
+             JOIN Orders o ON cod.OrderID = o.OrderID
+    WHERE o.PaymentStatus = 'Completed'
+    GROUP BY c.CourseID, c.CourseName, o.OrderDate
+    UNION ALL
+    SELECT s.StudiesID                        AS ID,
+           s.ProductName                      AS Name,
+           o.OrderDate,
+           'Study'                            AS Type,
+           SUM(sod.Price) +
+           (SELECT COALESCE(SUM(sm.Price), 0)
+            FROM StudyMeeting sm
+                     JOIN Subjects sb ON sm.SubjectID = sb.SubjectID
+            WHERE sb.StudiesID = s.StudiesID) AS TotalIncome
+    FROM Studies s
+             JOIN StudiesOrderDetails sod ON s.StudiesID = sod.StudiesID
+             JOIN Orders o ON sod.OrderID = o.OrderID
+    WHERE o.PaymentStatus = 'Completed'
+    GROUP BY s.StudiesID, s.ProductName, o.OrderDate
 ```
 
 - **Opis**
@@ -677,7 +714,7 @@ GROUP BY
 
 ```sql
 CREATE VIEW StudiesFinancialReport AS
-SELECT ID AS 'Study ID', Name, TotalIncome
+SELECT ID AS 'Study ID', Name,OrderDate, TotalIncome
 FROM FINANCIAL_REPORT
 WHERE Type = 'Study'
 ```
@@ -691,7 +728,7 @@ WHERE Type = 'Study'
 
 ```sql
 CREATE VIEW WebinarsFinancialReport AS
-SELECT ID AS 'Webinar ID', Name, TotalIncome
+SELECT ID AS 'Webinar ID', Name,OrderDate, TotalIncome
 FROM FINANCIAL_REPORT
 WHERE Type = 'Webinar'
 ```
@@ -705,7 +742,7 @@ WHERE Type = 'Webinar'
 
 ```sql
 CREATE VIEW CoursesFinancialReport AS
-SELECT ID AS 'Course ID', Name, TotalIncome
+SELECT ID AS 'Course ID', Name,OrderDate, TotalIncome
 FROM FINANCIAL_REPORT
 WHERE Type = 'Course'
 ```
@@ -732,7 +769,7 @@ WHERE
     w.WebinarDate > GETDATE()
 GROUP BY
     w.WebinarID, w.WebinarName
-UNION
+UNION ALL
 SELECT
     cm.ModuleID AS ID,
     cm.ModuleName AS Name,
@@ -747,7 +784,7 @@ WHERE
     cm.Date > GETDATE()
 GROUP BY
     cm.ModuleID, cm.ModuleName
-UNION
+UNION ALL
 SELECT
     sm.MeetingID AS ID,
     sm.Room AS Name,
@@ -1097,50 +1134,92 @@ WHERE
     [Event Type] = 'Webinar';
 ```
 
-#### Widok: StudentRegisteredForCollidingFutureEvents
+#### Widok: StudentRegisteredForCollidingUpcomingEvents
 
 - **Kod widoku:**
 
 ```sql
-CREATE VIEW StudentRegisteredForCollidingFutureEvents AS
+CREATE VIEW StudentRegisteredForCollidingUpcomingEvents AS
 SELECT DISTINCT
     s.StudentID,
-    s.Name + ' ' + s.Surname AS [Full Name],
-    e1.[Event ID] AS [Event 1 ID],
-    e1.[Event Name] AS [Event 1 Name],
-    e2.[Event ID] AS [Event 2 ID],
-    e2.[Event Name] AS [Event 2 Name],
-    e1.[Event Date] AS [Event 1 Date],
-    e2.[Event Date] AS [Event 2 Date]
-FROM
-    Students s
-    JOIN (
-        SELECT [Event ID], [Event Name], [Event Date], 'Webinar' AS [Event Type] FROM FutureWebinars
-        UNION ALL
-        SELECT [Event ID], [Event Name], [Event Date], 'Course Module' AS [Event Type] FROM FutureCourseModules
-        UNION ALL
-        SELECT [Event ID], [Event Name], [Event Date], 'Study Meeting' AS [Event Type] FROM FutureStudyMeetings
-    ) e1
-    JOIN (
-        SELECT [Event ID], [Event Name], [Event Date], 'Webinar' AS [Event Type] FROM FutureWebinars
-        UNION ALL
-        SELECT [Event ID], [Event Name], [Event Date], 'Course Module' AS [Event Type] FROM FutureCourseModules
-        UNION ALL
-        SELECT [Event ID], [Event Name], [Event Date], 'Study Meeting' AS [Event Type] FROM FutureStudyMeetings
-    ) e2
-    ON e1.[Event ID] <> e2.[Event ID] AND e1.[Event Date] = e2.[Event Date]
-    JOIN (
-        SELECT [Event ID], StudentID FROM WebinarDetails
-        UNION ALL
-        SELECT [Event ID], StudentID FROM CourseModulesDetails
-        UNION ALL
-        SELECT [Event ID], StudentID FROM MeetingAttendace
-    ) r
-    ON s.StudentID = r.StudentID AND (r.[Event ID] = e1.[Event ID] OR r.[Event ID] = e2.[Event ID]);
+    CONCAT(s.Name, ' ', s.Surname) AS [Full Name],
+
+    e1.[Event ID] AS [Event1ID],
+    e1.[Event Name] AS [Event1Name],
+    e1.[Event Date] AS [Event1Date],
+    e1.[Event Type] AS [Event1Type],
+
+    e2.[Event ID] AS [Event2ID],
+    e2.[Event Name] AS [Event2Name],
+    e2.[Event Date] AS [Event2Date],
+    e2.[Event Type] AS [Event2Type]
+FROM Students s
+         JOIN Registrations r1
+              ON s.StudentID = r1.StudentID
+         JOIN UpcomingEvents e1
+              ON r1.EventID = e1.[Event ID]
+                  AND (
+                     (r1.EventType = 'W' AND e1.[Event Type] = 'Webinar') OR
+                     (r1.EventType = 'C' AND e1.[Event Type] = 'Course Module') OR
+                     (r1.EventType = 'M' AND e1.[Event Type] = 'Study Meeting')
+                     )
+         JOIN Registrations r2
+              ON s.StudentID = r2.StudentID
+         JOIN UpcomingEvents e2
+              ON r2.EventID = e2.[Event ID]
+                  AND (
+                     (r2.EventType = 'W' AND e2.[Event Type] = 'Webinar') OR
+                     (r2.EventType = 'C' AND e2.[Event Type] = 'Course Module') OR
+                     (r2.EventType = 'M' AND e2.[Event Type] = 'Study Meeting')
+                     )
+WHERE
+  -- Zapobiegamy porównywaniu tego samego wydarzenia
+    NOT (r1.EventID = r2.EventID AND r1.EventType = r2.EventType)
+
+  -- Wydarzenia muszą się odbywać tego samego dnia
+  AND CAST(e1.[Event Date] AS DATE) = CAST(e2.[Event Date] AS DATE)
+
+  -- Zapobiegamy duplikatom par (A,B) i (B,A)
+  AND (
+    (e1.[Event Type] < e2.[Event Type]) OR
+    (e1.[Event Type] = e2.[Event Type] AND e1.[Event ID] < e2.[Event ID])
+    )
 ```
 
 - **Opis**
-  Widok generuje listę osób, które nie uiściły pełnej opłaty za zamówione usługi
+  Widok generuje raport bilokacji
+
+#### Widok: Registrations
+
+- **Kod widoku:**
+
+```sql
+CREATE VIEW Registrations AS
+SELECT
+    WebinarID AS EventID,
+    'W'       AS EventType,
+    StudentID
+FROM WebinarsDetails
+
+UNION ALL
+
+SELECT
+    ModuleID AS EventID,
+    'C'      AS EventType,  -- Course Module
+    StudentID
+FROM CourseModulesDetails
+
+UNION ALL
+
+SELECT
+    MeetingID AS EventID,
+    'M'       AS EventType, -- Meeting
+    StudentID
+FROM MeetingAttendance
+```
+
+- **Opis**
+  Widok generuje raport rejestracje na wydarzenia(widok pomocniczy dla bilokacji)
 
 ### 2.Funkcje (Autor: Szymon Semeńczuk)
 

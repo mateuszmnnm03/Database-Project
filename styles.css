@@ -1,0 +1,9 @@
+code {
+  font-size: 5px; /* Zmniejsz rozmiar czcionki w bloku kodu */
+}
+
+pre {
+  font-size: 10px; /* Zmniejsz czcionkę dla bloków kodu */
+  white-space: pre-wrap; /* Opcjonalnie: zawijanie kodu */
+  overflow-x: auto; /* Dodanie poziomego przewijania, jeśli linie są za długie */
+}
