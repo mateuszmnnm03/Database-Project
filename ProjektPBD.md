@@ -1,4 +1,3 @@
-<!-- markdown-pdf-style: styles.css -->
 
 # Podstawy Baz Danych Projekt
 
@@ -1106,16 +1105,16 @@ WHERE
 - **Kod widoku:**
 
 ```sql
-CREATE VIEW FUTURE_WEBINARS AS
+CREATE VIEW FutureCourseModules AS
 SELECT
     [Event ID],
     [Event Name],
     [Event Date],
 
 FROM
-    UPCOMING_EVENTS
+    UpcomingEvents
 WHERE
-    [Event Type] = 'Webinar';
+    [Event Type] = 'Course Module';
 ```
 
 #### Widok: FutureWebinars
@@ -1232,12 +1231,12 @@ CREATE FUNCTION GetCourseAttendanceForStudent(@StudentID INT, @CourseID INT)
 RETURNS REAL
 AS
 BEGIN
-	IF NOT EXISTS (SELECT * FROM Students WHERE StudentID = @StudentID)
+    IF NOT EXISTS (SELECT * FROM Students WHERE StudentID = @StudentID)
     BEGIN
         --jeżeli nie znaleziono studenta
         RETURN 0.0;
     END
-	IF NOT EXISTS (SELECT * FROM Courses WHERE CourseID = @CourseID)
+    IF NOT EXISTS (SELECT * FROM Courses WHERE CourseID = @CourseID)
     BEGIN
         --jeżeli nie znaleziono kursu
         RETURN 0.0;
@@ -1251,7 +1250,7 @@ BEGIN
         RETURN 0.0;
     END
     DECLARE @AttendanceCount INT;
-	DECLARE @ModulesCount INT;
+    DECLARE @ModulesCount INT;
 
     SELECT @AttendanceCount = COUNT(*)
     FROM CourseModulesDetails CMD
@@ -1276,7 +1275,7 @@ CREATE FUNCTION GetSubjectAttendanceForStudent(@StudentID INT, @SubjectID INT)
 RETURNS REAL
 AS
 BEGIN
-	IF NOT EXISTS (SELECT * FROM Students WHERE StudentID = @StudentID)
+    IF NOT EXISTS (SELECT * FROM Students WHERE StudentID = @StudentID)
     BEGIN
         --jeżeli nie znaleziono studenta
         RETURN 0.0;
@@ -1384,9 +1383,9 @@ BEGIN
             )
             BEGIN
                 SET @HasCompleted = 1 -- zwraca true, jesli student zaliczyl wszystkie praktyki
-			END
-		END
-		RETURN @HasCompleted;
+            END
+        END
+        RETURN @HasCompleted;
 END;
 ```
 
@@ -1532,3 +1531,742 @@ END;
 
 - **Opis:**
   Sprawdzamy czy student jest zapisany do jakiegoś spotkania studyjnego z studiów
+
+### 3. Procedury (Autor: Mateusz Nowak)
+#### Procedura: AddStudent
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddStudent
+    @StudentID INT,
+    @Name NVARCHAR(30),
+    @Surname NVARCHAR(30),
+    @Email NVARCHAR(100),
+    @Phone NVARCHAR(20),
+    @Address NVARCHAR(60),
+    @City NVARCHAR(30),
+    @PostalCode VARCHAR(15),
+    @Country NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Students WHERE StudentID = @StudentID)
+    BEGIN
+        INSERT INTO Students (StudentID, Name, Surname, Email, Phone, Address, City, PostalCode, Country)
+        VALUES (@StudentID, @Name, @Surname, @Email, @Phone, @Address, @City, @PostalCode, @Country);
+
+        PRINT 'Student został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Student o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje studenta do tabeli Students jeśli go tam jeszcze nie ma
+
+#### Procedura: AddTranslator
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddTranslator
+    @TranslatorID INT,
+    @Name NVARCHAR(30),
+    @Surname NVARCHAR(30),
+    @Email NVARCHAR(100),
+    @Phone NVARCHAR(20),
+    @Address NVARCHAR(60),
+    @City NVARCHAR(30),
+    @PostalCode VARCHAR(15),
+    @Country NVARCHAR(30),
+    @Language NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Translators WHERE TranslatorID = @TranslatorID)
+    BEGIN
+        INSERT INTO Translators (TranslatorID, Name, Surname, Email, Phone, Address, City, PostalCode, Country, Language)
+        VALUES (@TranslatorID, @Name, @Surname, @Email, @Phone, @Address, @City, @PostalCode, @Country, @Language);
+
+        PRINT 'Translator został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Translator o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje tłumacza do tabeli Translators jeśli go tam jeszcze nie ma
+
+#### Procedura: AddLecturer
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddLecturer
+    @LecturerID INT,
+    @Name NVARCHAR(30),
+    @Surname NVARCHAR(30),
+    @Email NVARCHAR(100),
+    @Phone NVARCHAR(20),
+    @Address NVARCHAR(60),
+    @City NVARCHAR(30),
+    @PostalCode VARCHAR(15),
+    @Country NVARCHAR(30)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Lecturers WHERE LecturerID = @LecturerID)
+    BEGIN
+        INSERT INTO Lecturers (LecturerID, Name, Surname, Email, Phone, Address, City, PostalCode, Country)
+        VALUES (@LecturerID, @Name, @Surname, @Email, @Phone, @Address, @City, @PostalCode, @Country);
+
+        PRINT 'Lecturer został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Lecturer o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje wykładowcę do tabeli Lecturers jeśli go tam jeszcze nie ma
+
+#### Procedura: AddWebinar
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddWebinar
+    @WebinarID INT,
+    @LecturerID INT,
+    @TranslatorID INT,
+    @WebinarName NVARCHAR(50),
+    @Link NVARCHAR(100),
+    @WebinarDate DATETIME,
+    @WebinarDuration TIME,
+    @Price MONEY
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Webinars WHERE WebinarID = @WebinarID)
+    BEGIN
+        INSERT INTO Webinars (WebinarID, LecturerID, TranslatorID, WebinarName, Link, WebinarDate, WebinarDuration, Price)
+        VALUES (@WebinarID, @LecturerID, @TranslatorID, @WebinarName, @Link, @WebinarDate, @WebinarDuration, @Price);
+
+        PRINT 'Webinar został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Webinar o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje webinar do tabeli Webinars jeśli go tam jeszcze nie ma
+
+#### Procedura: AddCourse
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddCourse
+    @CourseID INT,
+    @CourseName NVARCHAR(30),
+    @CourseDescription NVARCHAR(100),
+    @Price MONEY
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Courses WHERE CourseID = @CourseID)
+    BEGIN
+        INSERT INTO Courses (CourseID, CourseName, CourseDescription, Price)
+        VALUES (@CourseID, @CourseName, @CourseDescription, @Price);
+
+        PRINT 'Course został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Course o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje kurs do tabeli Courses jeśli go tam jeszcze nie ma
+
+#### Procedura: AddStudy
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddStudy
+    @StudiesID INT,
+    @ProductName NVARCHAR(MAX),
+    @MaximumParticipants INT,
+    @NumberOfModules INT,
+    @NumberOfReunions INT,
+    @Price MONEY,
+    @ReleaseDate DATETIME
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Studies WHERE StudiesID = @StudiesID)
+    BEGIN
+        INSERT INTO Studies (StudiesID, ProductName, MaximumParticipants, NumberOfModules, NumberOfReunions, Price, ReleaseDate)
+        VALUES (@StudiesID, @ProductName, @MaximumParticipants, @NumberOfModules, @NumberOfReunions, @Price, @ReleaseDate);
+
+        PRINT 'Study został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Study o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje studia do tabeli Studies jeśli go tam jeszcze nie ma
+
+#### Procedura: AddInternship
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddInternship
+    @InternshipID INT,
+    @StudyID INT,
+    @StartDate DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM Internships WHERE InternshipID = @InternshipID)
+    BEGIN
+        INSERT INTO Internships (InternshipID, StudyID, StartDate)
+        VALUES (@InternshipID, @StudyID, @StartDate);
+
+        PRINT 'Staż został dodany pomyślnie.';
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Staż o tym ID już istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje staż do tabeli Internships jeśli go tam jeszcze nie ma
+
+#### Procedura: AddModuleToCourse
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE AddModuleToCourse
+    @ModuleID INT,
+    @CourseID INT,
+    @ModuleName NVARCHAR(50),
+    @ModuleDescription NVARCHAR(100),
+    @Date DATETIME
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM Courses WHERE CourseID = @CourseID)
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM CourseModules WHERE ModuleID = @ModuleID)
+        BEGIN
+            INSERT INTO CourseModules (ModuleID, CourseID, ModuleName, ModuleDescription, Date)
+            VALUES (@ModuleID, @CourseID, @ModuleName, @ModuleDescription, @Date);
+
+            PRINT 'Moduł został dodany do kursu pomyślnie.';
+        END
+        ELSE
+        BEGIN
+            PRINT 'Błąd: Moduł o tym ID już istnieje.';
+        END
+    END
+    ELSE
+    BEGIN
+        PRINT 'Błąd: Kurs o podanym ID nie istnieje.';
+    END
+END;
+```
+
+- **Opis**
+  Dodaje moduł do określonego kursu jeśli jeszcze go nie ma, a kurs istnieje
+
+#### Procedura: AddWebinarOrder
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE [dbo].[AddWebinarOrder]
+    @StudentID INT,
+    @WebinarID INT,
+    @Price MONEY,
+    @PaymentStatus NVARCHAR(20)
+AS
+BEGIN
+	if not exists (select 1 from Students where StudentID = @StudentID)
+	begin
+	raiserror('Student o podanym ID nie istnieje.',14,1);
+	end
+
+	if not exists (select 1 from Webinars where WebinarID = @WebinarID)
+	begin
+	raiserror('Webinar o podanym ID nie istnieje.',14,1);
+	end
+    
+	DECLARE @NewOrderID INT;
+	SELECT @NewOrderID = ISNULL(MAX(OrderID), 0) + 1
+    FROM Orders;
+    INSERT INTO Orders (OrderID, StudentID, OrderDate, PaymentStatus)
+    VALUES (@NewOrderID, @StudentID, GETDATE(), @PaymentStatus);
+
+    
+	DECLARE @NewConnectionID INT;
+	SELECT @NewConnectionID = ISNULL(MAX(ConnectionID), 0) + 1
+    FROM WebinarsOrderDetails;
+    INSERT INTO WebinarsOrderDetails (ConnectionID, OrderID, WebinarID, Price)
+    VALUES (@NewConnectionID, @NewOrderID, @WebinarID, @Price);
+
+    
+    PRINT 'Webinar purchased successfully';
+END;
+```
+
+- **Opis**
+  Dodaje zamówienie webinaru
+
+#### Procedura: AddCourseOrder
+
+- **Kod procedury:**
+
+```sql
+CREATE Procedure [dbo].[AddCourseOrder]
+	@StudentID INT,
+    @CourseID INT,
+    @Price MONEY,
+    @PaymentStatus NVARCHAR(20)
+As
+BEGIN
+	if not exists (select 1 from Students where StudentID = @StudentID)
+	begin
+	raiserror('Student o podanym ID nie istnieje.',14,1);
+	end
+
+	if not exists (select 1 from Courses where CourseID = @CourseID)
+	begin
+	raiserror('Kurs o podanym ID nie istnieje.',14,1);
+	end
+   
+	DECLARE @NewOrderID INT;
+	SELECT @NewOrderID = ISNULL(MAX(OrderID), 0) + 1
+    FROM Orders;
+    INSERT INTO Orders (OrderID, StudentID, OrderDate, PaymentStatus)
+    VALUES (@NewOrderID, @StudentID, GETDATE(), @PaymentStatus);
+
+    
+	DECLARE @NewConnectionID INT;
+	SELECT @NewConnectionID = ISNULL(MAX(ConnectionID), 0) + 1
+    FROM CoursesOrderDetails;
+    INSERT INTO CoursesOrderDetails (ConnectionID, OrderID, CourseID, Price)
+    VALUES (@NewConnectionID, @NewOrderID, @CourseID, @Price);
+
+  
+    PRINT 'Kurs purchased successfully';
+END;
+```
+
+- **Opis**
+  Dodaje zamówienie kursu
+
+#### Procedura: AddStudyOrder
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE [dbo].[AddStudyOrder]
+    @StudentID INT,
+    @StudiesID INT,
+    @Price MONEY,
+    @PaymentStatus NVARCHAR(20)
+AS
+BEGIN
+
+    IF NOT EXISTS (SELECT 1 FROM Students WHERE StudentID = @StudentID)
+    BEGIN
+        RAISERROR('Student o podanym ID nie istnieje.', 14, 1);
+        RETURN;
+    END
+
+
+    IF NOT EXISTS (SELECT 1 FROM Studies WHERE StudiesID = @StudiesID)
+    BEGIN
+        RAISERROR('Kierunek studiów o podanym ID nie istnieje.', 14, 1);
+        RETURN;
+    END
+
+
+    DECLARE @NewOrderID INT;
+    SELECT @NewOrderID = ISNULL(MAX(OrderID), 0) + 1
+    FROM Orders;
+    INSERT INTO Orders (OrderID, StudentID, OrderDate, PaymentStatus)
+    VALUES (@NewOrderID, @StudentID, GETDATE(), @PaymentStatus);
+
+  
+    DECLARE @NewConnectionID INT;
+    SELECT @NewConnectionID = ISNULL(MAX(ConnectionID), 0) + 1
+    FROM StudiesOrderDetails;
+    INSERT INTO StudiesOrderDetails (ConnectionID, OrderID, StudiesID, Price)
+    VALUES (@NewConnectionID, @NewOrderID, @StudiesID, @Price);
+
+
+    PRINT 'Study purchased successfully';
+END;
+```
+
+- **Opis**
+  Dodaje zamówienie studiów
+
+#### Procedura: AddWebinarOrder
+
+- **Kod procedury:**
+
+```sql
+CREATE PROCEDURE [dbo].[AddSingleMeetingOrder]
+    @StudentID INT,
+    @MeetingID INT,
+    @Price MONEY,
+    @PaymentStatus NVARCHAR(20)
+AS
+BEGIN
+
+    IF NOT EXISTS (SELECT 1 FROM Students WHERE StudentID = @StudentID)
+    BEGIN
+        RAISERROR('Student o podanym ID nie istnieje.', 14, 1);
+        RETURN;
+    END
+
+
+    IF NOT EXISTS (SELECT 1 FROM StudyMeeting WHERE MeetingID = @MeetingID)
+    BEGIN
+        RAISERROR('Spotkanie o podanym ID nie istnieje.', 14, 1);
+        RETURN;
+    END
+
+
+    DECLARE @NewOrderID INT;
+    SELECT @NewOrderID = ISNULL(MAX(OrderID), 0) + 1
+    FROM Orders;
+    INSERT INTO Orders (OrderID, StudentID, OrderDate, PaymentStatus)
+    VALUES (@NewOrderID, @StudentID, GETDATE(), @PaymentStatus);
+
+
+    DECLARE @NewConnectionID INT;
+    SELECT @NewConnectionID = ISNULL(MAX(ConnectionID), 0) + 1
+    FROM SingleMeetingsOrderDetails;
+    INSERT INTO SingleMeetingsOrderDetails (ConnectionID, OrderID, MeetingID, Price)
+    VALUES (@NewConnectionID, @NewOrderID, @MeetingID, @Price);
+
+    PRINT 'Single meeting purchased successfully';
+END;
+```
+
+- **Opis**
+  Dodaje zamówienie pojedynczego spotkania
+
+
+### 4. Triggery (Autor: Mateusz Nowak)
+#### Trigger: AddStudentToWebinar
+- **Kod triggera:**
+
+```sql
+CREATE TRIGGER [dbo].[trg_AddStudentToWebinar]
+ON [dbo].[WebinarsOrderDetails]
+AFTER INSERT
+AS
+BEGIN
+    -- Dodanie studenta do webinaru po zakupie
+    DECLARE @StudentID INT, @WebinarID INT;
+
+    -- Pobranie danych o studencie i webinarze z tabeli 'Orders' i 'WebinarsOrderDetails'
+    SELECT @StudentID = o.StudentID, 
+           @WebinarID = w.WebinarID
+    FROM Orders o
+    JOIN WebinarsOrderDetails w ON o.OrderID = w.OrderID;
+
+    SELECT @WebinarID = WebinarID
+    FROM INSERTED;
+
+    -- Dodanie studenta do tabeli StudentsWebinars
+    INSERT INTO WebinarsDetails(StudentID, WebinarID)
+    VALUES (@StudentID, @WebinarID);
+    
+    PRINT 'Student added to webinar after purchase.';
+END;
+```
+
+- **Opis**
+  Dodaje studenta do webinaru po zakupie
+
+#### Trigger: AddStudentToCourse
+- **Kod triggera:**
+
+```sql
+CREATE TRIGGER [dbo].[trg_AddStudentToCourse]
+ON [dbo].[CourseDetails]
+AFTER INSERT
+AS
+BEGIN
+    -- Dodanie studenta do kursu po zakupie
+    DECLARE @StudentID INT, @CourseID INT;
+
+    SELECT @StudentID = o.StudentID, 
+           @CourseID = c.CourseID
+    FROM Orders o
+    JOIN CoursesOrderDetails c ON o.OrderID = c.OrderID;
+
+    SELECT @CourseID = CourseID
+    FROM INSERTED;
+
+    -- Dodanie studenta do tabeli StudentsWebinars
+    INSERT INTO CourseDetails(StudentID, CourseID)
+    VALUES (@StudentID, @CourseID);
+    
+    PRINT 'Student added to course after purchase.';
+END;
+```
+
+- **Opis**
+  Dodaje studenta do kursu po zakupie
+
+## 4. Indeksy i role
+
+### 1. Indeksy na kluczach obcych
+
+#### Tabela MeetingAttendance
+
+```sql
+
+CREATE INDEX MeetingAttendance_StudentID ON MeetingAttendance (StudentID);
+CREATE INDEX MeetingAttendance_MeetingID ON MeetingAttendance (MeetingID);
+
+```
+
+#### Tabela StudyMeeting
+
+```sql
+
+CREATE INDEX StudyMeeting_SubjectID ON StudyMeeting (SubjectID);
+CREATE INDEX StudyMeeting_TypeID ON StudyMeeting (TypeID);
+
+```
+
+#### Tabela Subjects
+
+```sql
+
+CREATE INDEX Subjects_StudiesID ON Subjects (StudiesID);
+CREATE INDEX Subjects_LecturerID ON Subjects (LecturerID);
+CREATE INDEX Subjects_TranslatorID ON Subjects (TranslatorID);
+
+```
+
+#### Tabela CourseDetails
+
+```sql
+
+CREATE INDEX CourseDetails_CourseID ON CourseDetails (CourseID);
+CREATE INDEX CourseDetails_StudentID ON CourseDetails (StudentID);
+
+```
+
+#### Tabela CoursesModules
+
+```sql
+
+CREATE INDEX CoursesModules_CourseID ON CoursesModules (CourseID);
+CREATE INDEX CoursesModules_ModuleID ON CoursesModules (ModuleID);
+
+```
+
+#### Tabela CourseModulesDetails
+
+```sql
+
+CREATE INDEX CourseModulesDetails_ModuleID ON CourseModulesDetails (ModuleID);
+CREATE INDEX CourseModulesDetails_StudentID ON CourseModulesDetails (StudentID);
+
+```
+
+#### Tabela WebinarsDetails
+
+```sql
+
+CREATE INDEX WebinarsDetails_WebinarID ON WebinarsDetails (WebinarID);
+CREATE INDEX WebinarsDetails_StudentID ON WebinarsDetails (StudentID);
+
+```
+
+#### Tabela Webinars
+
+```sql
+
+CREATE INDEX Webinars_LecturerID ON Webinars (LecturerID);
+CREATE INDEX Webinars_TranslatorID ON Webinars (TranslatorID);
+
+```
+
+#### Tabela InternshipDetails
+
+```sql
+
+CREATE INDEX InternshipDetails_InternshipID ON InternshipDetails (InternshipID);
+CREATE INDEX InternshipDetails_StudentID ON InternshipDetails (StudentID);
+
+```
+
+#### Tabela StudiesOrderDetails
+
+```sql
+
+CREATE INDEX StudiesOrderDetails_ConnectionID ON StudiesOrderDetails (ConnectionID);
+CREATE INDEX StudiesOrderDetails_OrderID ON StudiesOrderDetails (OrderID);
+CREATE INDEX StudiesOrderDetails_StudiesID ON StudiesOrderDetails (StudiesID);
+
+```
+
+#### Tabela SingleMeetingsOrderDetails
+
+```sql
+
+CREATE INDEX SingleMeetingsOrderDetails_ConnectionID ON SingleMeetingsOrderDetails (ConnectionID);
+CREATE INDEX SingleMeetingsOrderDetails_OrderID ON SingleMeetingsOrderDetails (OrderID);
+CREATE INDEX SingleMeetingsOrderDetails_MeetingID ON SingleMeetingsOrderDetails (MeetingID);
+
+```
+
+#### Tabela WebinarsOrderDetails
+
+```sql
+
+CREATE INDEX WebinarsOrderDetails_ConnectionID ON WebinarsOrderDetails (ConnectionID);
+CREATE INDEX WebinarsOrderDetails_WebinarID ON WebinarsOrderDetails (WebinarID);
+CREATE INDEX WebinarsOrderDetails_OrderID ON WebinarsOrderDetails (OrderID);
+
+```
+
+#### Tabela CoursesOrderDetails
+
+```sql
+
+CREATE INDEX CoursesOrderDetails_ConnectionID ON CoursesOrderDetails (ConnectionID);
+CREATE INDEX CoursesOrderDetails_CourseID ON CoursesOrderDetails (CourseID);
+CREATE INDEX CoursesOrderDetails_OrderID ON CoursesOrderDetails (OrderID);
+
+```
+
+#### Tabela Orders
+
+```sql
+
+CREATE INDEX Orders_StudentID ON Orders (StudentID);
+
+```
+
+### 2. Role
+
+#### Admin
+
+```sql
+
+create role Administrator
+grant all privileges on u_semenczu.dbo to Administrator
+
+```
+
+#### Dydaktyk
+
+```sql
+
+create role Dydaktyk
+grant select on AttendanceReport to Dydaktyk
+grant select on StudyMeetingsPresenceList to Dydaktyk
+grant select on CourseModulesPresenceList to Dydaktyk
+grant update (Attendance) on MeetingAttendance to Dydaktyk
+grant update (Presence) on CourseModulesDetails to Dydaktyk
+grant execute on AddWebinar to Dydaktyk
+grant select, update on Webinars to Dydaktyk
+grant execute on AddInternship to Dydaktyk
+grant execute on CheckInternshipAttendance to Dydaktyk
+grant select, update, insert on Internships to Dydaktyk
+grant select, update, insert on InternshipDetails to Dydaktyk
+
+```
+
+#### Księgowy
+
+```sql
+
+create role Ksiegowy
+grant select on Debtors to Ksiegowy
+grant select on FinancialReport to Ksiegowy
+grant select on CoursesFinancialReport to Ksiegowy
+grant select on WebinarsFinancialReport to Ksiegowy
+grant select on StudiesFinancialReport to Ksiegowy
+grant select, insert, update, delete on Orders to Ksiegowy
+grant select, insert, update, delete on StudiesOrderDetails to Ksiegowy
+grant select, insert, update, delete on SingleMeetingsOrderDetails to Ksiegowy
+grant select, insert, update, delete on CoursesOrderDetails to Ksiegowy
+grant select, insert, update, delete on WebinarsOrderDetails to Ksiegowy
+
+```
+
+#### Tłumacz
+
+```sql
+
+create role Tlumacz
+grant select on UpcomingEvents to Tlumacz
+grant select on FutureWebinars to Tlumacz
+grant select on FutureStudyMeetings to Tlumacz
+grant select on FutureCourseModules to Tlumacz
+
+```
+
+#### Student
+
+```sql
+
+create role Student
+grant select on UpcomingEvents to Student
+grant select on FutureCourseModules to Student
+grant select on FutureWebinars to Student
+grant select on FutureStudyMeetings to Student
+grant execute on CheckInternshipAttendance to Student
+grant execute on GetCourseAttendanceForStudent to Student
+grant execute on GetSubjectAttendanceForStudent to Student
+grant execute on AddStudyOrder to Student
+grant execute on AddWebinarOrder to Student
+grant execute on AddSingleMeetingOrder to Student
+grant execute on AddStudyOrder to Student
+
+```
+
